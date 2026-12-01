@@ -56,12 +56,10 @@
 ### Development Server
 
 ```bash
-# Install root/core dependencies if not already done
-npm --prefix packages/tilawa-core ci
-npm --prefix packages/tilawa-core run build
+# Install the frontend and the published Tilawa 2.0 engine
+npm --prefix web/frontend install
 
 # Start frontend
-npm --prefix web/frontend ci
 npm --prefix web/frontend run dev
 ```
 
@@ -80,8 +78,9 @@ npm --prefix web/frontend run build
 Musmi‘ bundles `@tilawa/core` for on-device phoneme decoding and tracking:
 
 - **Frontend:** Vite, TypeScript, minimal iOS-style design tokens, Amiri Quranic typography.
-- **Engine:** `@tilawa/core` (research engine by Yazin Alirhayim).
-- **Runtime:** ONNX Runtime Web (`onnxruntime-web`) running quantized acoustic models (`spliced-clean@1-int8`).
+- **Engine:** `@tilawa/core@2.0.0` (Tilawa V2 by Yazin Alirhayim).
+- **Runtime:** ONNX Runtime Web (`onnxruntime-web`) running the V2 full/lite quantized models and `ref-v3` Quran reference.
+- **Model assets:** loaded from the official immutable `https://tilawa.dev/v2/` asset host and cached on-device for subsequent/offline use.
 - **Audio CDN:** EveryAyah high-bitrate streaming audio.
 
 ---
