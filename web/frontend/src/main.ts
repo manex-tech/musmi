@@ -4,7 +4,9 @@ import "./style.css";
 import { ayahKey, indexQuran, surahList, type QuranText, type QuranVerse } from "./lib/quran-words";
 import { getPageForVerse, getRandomAyahInJuz } from "./lib/mushaf";
 import { MushafViewer } from "./lib/mushaf-view";
-import { TajweedClient, type TajweedModel, type TajweedSession } from "@quran-lab/tajweedformer";
+import { TajweedClient, type TajweedHeads, type TajweedModel, type TajweedSession } from "@quran-lab/tajweedformer";
+import { feedbackHeads } from "./feedback/engine";
+import { reviewAyah } from "./feedback/review";
 import { imamApi } from "./lib/imam-api";
 import { playAyahAudio, playJudgeBell } from "./lib/qari-audio";
 
@@ -77,6 +79,7 @@ function getModel() {
 let lastPassage: Passage | undefined;
 let pending: AbortController | undefined;
 let take: TajweedSession | undefined;
+let finishTake: (() => Promise<TajweedHeads>) | undefined;
 let prompting = false;
 
 function cancelStart() {
@@ -130,6 +133,8 @@ async function start(passage?: Passage, useSample = false) {
   const request = new AbortController();
   pending = request;
   $("heard").textContent = "";
+  $("tajweed-review").hidden = true;
+  $("tajweed-flags").replaceChildren();
   try {
     show("loading");
     const [model, quran] = await Promise.all([getModel(), loadQuran()]);
@@ -142,15 +147,22 @@ async function start(passage?: Passage, useSample = false) {
     $("place").textContent = verse && passage ? verse.surahNameEn + " " + ayahKey(passage.surah, passage.fromAyah) : "Free recitation";
     $("hint").textContent = passage ? "Recite the selected passage." : "Recite whenever you’re ready.";
     $("single-ayah-imam-bar").hidden = !passage;
+    const review = !useSample && passage && passage.fromAyah === passage.toAyah
+      && !$<HTMLInputElement>("passage-other-riwaya").checked;
+    const context = review && model.calibration && model.reference
+      ? (await (await getClient()).diagnose()).context ?? model.defaultContext : undefined;
+    if (request.signal.aborted) return;
     show("mic-pending");
     const sample = useSample ? model.sampleClips[0] : undefined;
     if (useSample && !sample) throw new Error("Quran Lab supplied no sample clip.");
-    const session = await model.listen(sample ? { from: sample } : {});
+    const session = await model.listen(sample ? { from: sample } : context ? { context, heads: [...feedbackHeads] } : {});
     if (request.signal.aborted) {
       await session.cancel();
       return;
     }
     take = session;
+    let finished: Promise<TajweedHeads> | undefined;
+    finishTake = () => finished ??= session.finish();
     if (passage) session.reportRecited(passage.surah, passage.fromAyah, passage.toAyah);
     show("listening");
     pending = undefined;
@@ -163,6 +175,21 @@ async function start(passage?: Passage, useSample = false) {
     if (useSample) await showSampleResult(heard);
     $("summary").textContent = heard ? "Recitation complete." : "No recitation was detected.";
     show("stopped");
+    if (review && heard && passage) {
+      $("tajweed-review").hidden = false;
+      $("tajweed-status").textContent = "Checking the completed ayah…";
+      try {
+        const flags = context ? await reviewAyah(model, context, await finishTake(), passage.surah, passage.fromAyah, verse?.words ?? []) : null;
+        $("tajweed-status").textContent = flags === null ? "Strict feedback is unavailable for this take." : flags.length ? "Places to listen to again" : "No differences flagged by the strict checks.";
+        $("tajweed-flags").replaceChildren(...(flags ?? []).map(text => {
+          const item = document.createElement("li");
+          item.textContent = text;
+          return item;
+        }));
+      } catch {
+        $("tajweed-status").textContent = "Strict feedback is unavailable for this take.";
+      }
+    }
   } catch (error) {
     if (request.signal.aborted) return;
     const message = error instanceof Error ? error.message : String(error);
@@ -177,7 +204,10 @@ async function start(passage?: Passage, useSample = false) {
     }
   } finally {
     if (pending === request) pending = undefined;
-    if (!request.signal.aborted) take = undefined;
+    if (!request.signal.aborted) {
+      take = undefined;
+      finishTake = undefined;
+    }
   }
 }
 
@@ -188,7 +218,7 @@ async function stop() {
   if (button.disabled) return;
   button.disabled = true;
   try {
-    await session.finish();
+    await finishTake?.();
   } catch (error) {
     $("load-error-detail").textContent = error instanceof Error ? error.message : String(error);
     show("load-error");
@@ -225,7 +255,7 @@ function syncRange() {
   const to = $<HTMLInputElement>("passage-to");
   from.max = to.max = String(max);
   if (Number(from.value) > max) from.value = "1";
-  if (Number(to.value) > max || Number(to.value) < Number(from.value)) to.value = String(Math.min(max, Number(from.value) + 6));
+  if (Number(to.value) > max || Number(to.value) < Number(from.value)) to.value = from.value;
 }
 
 $("passage").addEventListener("toggle", () => {
@@ -247,7 +277,7 @@ $<HTMLFormElement>("passage-form").addEventListener("submit", (ev) => {
 
 $("btn-start").addEventListener("click", () => void start());
 $("btn-start-musabaqah")?.addEventListener("click", () => void startMusabaqah());
-$("btn-again").addEventListener("click", () => void start());
+$("btn-again").addEventListener("click", () => void start(lastPassage));
 $("btn-retry-load").addEventListener("click", () => void start(lastPassage));
 $("btn-retry-mic").addEventListener("click", () => void start(lastPassage));
 $("btn-stop").addEventListener("click", () => void stop());

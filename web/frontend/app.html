@@ -211,23 +211,30 @@
 
             <div id="view-stopped" class="view" hidden>
               <p id="summary" class="summary"></p>
+              <section id="tajweed-review" class="notes-wrap" hidden>
+                <h3>Strict tajweed review</h3>
+                <p id="tajweed-status" role="status"></p>
+                <ul id="tajweed-flags" class="notes"></ul>
+                <p class="demo-note">Automatic feedback can miss mistakes or flag correct recitation. Check with a qualified teacher.</p>
+              </section>
               <button id="btn-again" class="primary-btn" type="button">Recite again</button>
             </div>
 
             <details id="passage" class="disclosure">
               <summary>Practise a passage</summary>
               <form id="passage-form" class="passage-form">
-                <p class="muted">Pick what you're about to recite. Musmi‘ stays inside it and points out anything missed, added or different.</p>
+                <p class="muted">Select one ayah for strict tajweed review. Recite it from start to finish and stop at its end.</p>
                 <label>Surah <select id="passage-surah" required><option value="">Loading…</option></select></label>
                 <div class="passage-range">
                   <label>From ayah <input id="passage-from" type="number" min="1" value="1" required inputmode="numeric" /></label>
-                  <label>To ayah <input id="passage-to" type="number" min="1" value="7" required inputmode="numeric" /></label>
+                  <label>To ayah <input id="passage-to" type="number" min="1" value="1" required inputmode="numeric" /></label>
                 </div>
+                <label><input id="passage-other-riwaya" type="checkbox" /> I’m reciting a reading other than Hafs</label>
                 <button id="btn-passage" class="secondary-btn" type="submit">Start this passage</button>
               </form>
             </details>
 
-            <p class="scope-note">Musmi‘ notes wrong, missed and extra words, and skipped passages. It doesn't check pronunciation or tajweed yet.</p>
+            <p class="scope-note">Strict tajweed review is available for one ayah at a time in Hafs ‘an ‘Asim.</p>
 
             <details id="tech" class="disclosure tech">
               <summary>System & Device Details</summary>

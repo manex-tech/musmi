@@ -36,6 +36,11 @@ export function createApp(env = process.env) {
       }
       return;
     }
+    // The Quran Lab frame on the recitation page uses standard embedding.
+    if (path !== "/app" && path !== "/app/" && path !== "/app.html") {
+      c.header("Cross-Origin-Opener-Policy", "same-origin");
+      c.header("Cross-Origin-Embedder-Policy", "require-corp");
+    }
     if (path === "/sw.js" || path === "/index.html" || path === "/") {
       c.header("Cache-Control", "no-cache, no-store, must-revalidate");
     } else if (path.startsWith("/assets/")) {
