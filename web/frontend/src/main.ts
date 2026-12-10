@@ -20,6 +20,7 @@ function show(view: View) {
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== view;
   $("recitation").hidden = view !== "listening" && view !== "stopped";
   document.body.dataset.view = view;
+  $("idle-dock").hidden = view !== "idle";
   const passage = $<HTMLButtonElement>("btn-passage");
   passage.disabled = view === "loading" || view === "mic-pending" || view === "listening";
 }
@@ -242,6 +243,7 @@ async function fillPassagePicker() {
         return o;
       }),
     );
+    select.value = "112";
     select.dataset.ready = "1";
     syncRange();
   } catch {
@@ -259,25 +261,92 @@ function syncRange() {
   if (Number(to.value) > max || Number(to.value) < Number(from.value)) to.value = from.value;
 }
 
-$("passage").addEventListener("toggle", () => {
-  if (($("passage") as HTMLDetailsElement).open) void fillPassagePicker();
+
+const picker = $<HTMLDetailsElement>("passage");
+const challenge = $<HTMLDetailsElement>("challenge");
+
+function selection(): Passage {
+  const surah = Number($<HTMLSelectElement>("passage-surah").value) || 112;
+  const fromAyah = Number($<HTMLInputElement>("passage-from").value) || 1;
+  const toAyah = Number($<HTMLInputElement>("passage-to").value) || fromAyah;
+  return { surah, fromAyah, toAyah };
+}
+
+async function updatePreview() {
+  syncRange();
+  const pass = selection();
+  try {
+    const verse = (await loadQuran()).get(ayahKey(pass.surah, pass.fromAyah));
+    const current = selection();
+    if (!verse || pass.surah !== current.surah || pass.fromAyah !== current.fromAyah) return;
+    $("preview-reference").textContent = verse.surahNameEn + " · " + ayahKey(pass.surah, pass.fromAyah);
+    $("preview-ayah").textContent = verse.words.join(" ");
+  } catch {
+    // Keep the existing preview if the Quran data is temporarily unavailable.
+  }
+}
+
+for (const [panel, id] of [[picker, "btn-choose"], [challenge, "btn-challenge"]] as const) {
+  $(id).addEventListener("click", () => {
+    const opening = !panel.open;
+    picker.open = false;
+    challenge.open = false;
+    panel.open = opening;
+    if (opening) panel.querySelector("summary")?.focus();
+  });
+  panel.addEventListener("toggle", () => $(id).setAttribute("aria-expanded", String(panel.open)));
+}
+if (matchMedia("(max-width: 600px)").matches) picker.open = true;
+void fillPassagePicker();
+
+$("passage-surah").addEventListener("change", () => {
+  $<HTMLInputElement>("passage-from").value = "1";
+  $<HTMLInputElement>("passage-to").value = "1";
+  void updatePreview();
 });
-$("passage-surah").addEventListener("change", syncRange);
-if (($("passage") as HTMLDetailsElement).open) void fillPassagePicker();
-$("passage-from").addEventListener("change", syncRange);
-$<HTMLFormElement>("passage-form").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  const surah = Number($<HTMLSelectElement>("passage-surah").value);
-  const fromAyah = Number($<HTMLInputElement>("passage-from").value);
-  const toAyah = Number($<HTMLInputElement>("passage-to").value);
-  if (!surah || !fromAyah || toAyah < fromAyah) return;
-  void start({ surah, fromAyah, toAyah });
+$("passage-from").addEventListener("change", () => {
+  $<HTMLInputElement>("passage-to").value = $<HTMLInputElement>("passage-from").value;
+  void updatePreview();
+});
+$<HTMLFormElement>("passage-form").addEventListener("submit", event => {
+  event.preventDefault();
+  void updatePreview();
+  picker.open = false;
+  $("btn-start").focus();
+});
+$("btn-start").addEventListener("click", () => {
+  if (!$<HTMLFormElement>("passage-form").reportValidity()) return;
+  imamApi.stop();
+  void start(selection());
+});
+$("btn-free").addEventListener("click", () => {
+  imamApi.stop();
+  void start();
+});
+$("btn-done").addEventListener("click", () => {
+  imamApi.stop();
+  show("idle");
+  $("btn-start").focus();
+});
+$("btn-listen").addEventListener("click", async () => {
+  const button = $("btn-listen");
+  if (imamApi.isPlaying()) {
+    imamApi.stop();
+    button.textContent = "Listen";
+    return;
+  }
+  imamApi.unlockAudio();
+  const pass = selection();
+  button.textContent = "Stop audio";
+  try {
+    await imamApi.playVerse(pass.surah, pass.fromAyah);
+  } catch (error) {
+    console.error("Could not play the selected ayah", error);
+  } finally {
+    button.textContent = "Listen";
+  }
 });
 
-// ---------------------------------------------------------------------------------------------------------------
-// Buttons
-
-$("btn-start").addEventListener("click", () => void start());
 $("btn-start-musabaqah")?.addEventListener("click", () => void startMusabaqah());
 $("btn-again").addEventListener("click", () => void start(lastPassage));
 $("btn-retry-load").addEventListener("click", () => void start(lastPassage));

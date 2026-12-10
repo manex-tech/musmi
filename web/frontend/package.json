@@ -17,6 +17,7 @@
     "test:help-e2e": "BUILD_ONLY=help vite build && node test/help-e2e/flow.mjs"
   },
   "dependencies": {
+    "@fontsource/inter": "5.3.1",
     "@hono/node-server": "^1.19.9",
     "@quran-lab/tajweedformer": "4.1.0",
     "@tilawa/core": "2.0.0",

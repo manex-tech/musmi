@@ -28,20 +28,13 @@
   </head>
 <body data-view="idle" class="studio">
 <div id="app">
-<header class="studio-bar"><a class="musmi-brand" href="/" aria-label="Musmi home"><span class="brand-signature" lang="ar" dir="rtl">مُسْمِع</span><span class="brand-divider" aria-hidden="true"></span><strong>Musmi<span class="brand-apostrophe">ʿ</span></strong></a><nav aria-label="Main navigation"><a href="/">Home</a><a class="active" href="/app" aria-current="page">Practice</a></nav></header>
+<header class="studio-bar"><a class="musmi-brand" href="/" aria-label="Musmi home"><span class="brand-signature" lang="ar" dir="rtl">مُسْمِع</span><strong>MUSMI</strong></a><span class="page-label" aria-current="page">Practice</span></header>
 <main class="app-main" id="main">
 <h1 class="sr-only">Quran recitation practice</h1>
 <div class="studio-layout">
 <section class="studio-session" aria-label="Recitation session">
-<div id="view-idle" class="view studio-welcome">
-<div><h2>Recite at your pace.</h2><p>Start anywhere, or choose an ayah for tajweed review.</p></div>
-<figure class="studio-verse"><p lang="ar" dir="rtl">قُلْ هُوَ ٱللَّهُ أَحَدٌ</p><figcaption>Al-Ikhlāṣ · 112:1</figcaption></figure>
-<div class="studio-start"><button id="btn-start" class="primary-btn" type="button">
-                <svg width="18" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0014 0v-2M12 19v3M8 22h8" /></svg>
-                <span>Start reciting</span>
-              </button><p>Recognition runs on this device. The first session downloads the model.</p></div>
-</div>
-            <div id="view-loading" class="view" hidden>
+<div id="view-idle" class="view"><figure class="reading-preview"><figcaption id="preview-reference">Al-Ikhlāṣ · 112:1</figcaption><p id="preview-ayah" lang="ar" dir="rtl">قُلْ هُوَ ٱللَّهُ أَحَدٌ</p></figure></div>
+<div id="view-loading" class="view" hidden>
               <div class="state-content">
                 <h3>Getting ready…</h3>
                 <p id="loading-detail" class="demo-copy">Downloading the recitation model. Later visits can use the cached model.</p>
@@ -77,6 +70,7 @@
             </div>
 
             <div id="recitation" class="recitation" hidden>
+              <p class="recording-state"><span aria-hidden="true"></span>Reciting</p>
               <div class="place-row">
                 <div class="place-meta">
                   <p id="place" class="place">Listening</p>
@@ -90,7 +84,7 @@
               <div id="single-ayah-imam-bar" class="single-ayah-imam-bar">
                 <div class="imam-select-group">
                   <span class="imam-badge">Imam</span>
-                  <select id="single-select-imam" class="control-select imam-picker">
+                  <select id="single-select-imam" aria-label="Imam for playback" class="control-select imam-picker">
                     <option value="alafasy">Mishary Alafasy (العفاسي)</option>
                     <option value="husary">Al-Husary (الحصري)</option>
                     <option value="husary_muallim">Al-Husary Teacher (المعلم)</option>
@@ -117,13 +111,12 @@
               <!-- Full Page Mushaf (defaulted hidden) -->
               <div id="mushaf-container" class="mushaf-container" hidden></div>
 
-              <div class="studio-transcript"><h3>What the model heard</h3><p id="heard" dir="auto"></p></div>
+              <details class="studio-transcript"><summary>What the model heard</summary><p id="heard" dir="auto"></p></details>
               <p id="hint" class="hint">Recite whenever you’re ready.</p>
               </div>
 
             <div id="view-listening" class="view" hidden>
-              <button id="btn-stop" class="secondary-btn" type="button"><span class="stop-icon" aria-hidden="true"></span><span>Finish recitation</span></button>
-              <p class="demo-note muted">Recitation is processed on this device</p>
+              <div class="glass-dock"><button id="btn-stop" class="primary-btn" type="button">Finish</button></div>
             </div>
 
             <div id="view-stopped" class="view" hidden>
@@ -134,26 +127,26 @@
                 <ul id="tajweed-flags" class="notes"></ul>
                 <p class="demo-note">Automatic feedback can miss mistakes or flag correct recitation. Check with a qualified teacher.</p>
               </section>
-              <button id="btn-again" class="primary-btn" type="button">Recite again</button>
+              <div class="glass-dock"><button id="btn-again" class="primary-btn" type="button">Recite again</button><button id="btn-done" class="secondary-btn" type="button">Done</button></div>
             </div>
 
 
 </section>
 <aside class="studio-practice" aria-label="Practice options">
-<details id="passage" class="practice-card" open>
-              <summary>Practise a passage</summary>
+<details id="passage" class="practice-card">
+              <summary>Choose an ayah</summary>
               <form id="passage-form" class="passage-form">
-                <p class="muted">Select one ayah for strict tajweed review. Recite it from start to finish and stop at its end.</p>
-                <label>Surah <select id="passage-surah" required><option value="">Loading…</option></select></label>
+
+                <label>Surah <select id="passage-surah" aria-label="Surah" required><option value="">Loading…</option></select></label>
                 <div class="passage-range">
-                  <label>From ayah <input id="passage-from" type="number" min="1" value="1" required inputmode="numeric" /></label>
-                  <label>To ayah <input id="passage-to" type="number" min="1" value="1" required inputmode="numeric" /></label>
+                  <label>Ayah <input id="passage-from" type="number" min="1" value="1" required inputmode="numeric" /></label>
+                  <label>Through ayah <input id="passage-to" type="number" min="1" value="1" required inputmode="numeric" /></label>
                 </div>
-                <label class="riwaya-option"><input id="passage-other-riwaya" type="checkbox" /> I’m reciting a reading other than Hafs</label>
-                <button id="btn-passage" class="secondary-btn" type="submit">Start passage</button>
+                <label class="riwaya-option"><input id="passage-other-riwaya" type="checkbox" /> Use a reading other than Hafs</label>
+                <div class="picker-actions"><button id="btn-passage" class="secondary-btn" type="submit">Apply</button><button id="btn-free" class="text-btn" type="button">Free recitation</button></div>
               </form>
             </details>
-<details class="practice-card challenge-card"><summary>Musabaqah challenge</summary>
+<details id="challenge" class="practice-card challenge-card"><summary>Musabaqah challenge</summary>
 <div class="challenge-content"><p>Choose a juz and an imam. Listen to the prompt, then continue after the chime.</p>
 <label class="musabaqah-label">Juz <select id="select-musabaqah-juz" class="control-select">
                         <option value="1">Juz 1 (الجزء الأول)</option>
@@ -198,16 +191,12 @@
                       </select></label>
 <div class="challenge-actions"><button id="btn-start-musabaqah" class="primary-btn" type="button">Start challenge</button><button id="btn-test-imam" class="secondary-btn" type="button"><span id="txt-test-imam">Test audio</span></button></div>
 </div></details>
-<details id="tech" class="disclosure tech">
-              <summary>About recognition</summary>
-              <dl id="tech-list">
-                <dt>Runs on</dt><dd id="tech-backend">TajweedFormer V4 runs locally in your browser with WebAssembly.</dd>
-              </dl>
-            </details>
+
 </aside>
+<div id="idle-dock" class="glass-dock"><button id="btn-choose" class="secondary-btn" type="button" aria-controls="passage" aria-expanded="false">Choose ayah</button><button id="btn-start" class="primary-btn" type="button">Recite</button><button id="btn-listen" class="secondary-btn" type="button">Listen</button><button id="btn-challenge" class="secondary-btn more-btn" type="button" aria-label="Musabaqah challenge" aria-controls="challenge" aria-expanded="false">···</button></div>
 </div>
 </main>
-<footer class="studio-footer"><span>Musmi by Manex Technologies</span><a href="https://quranlab.ai/">Recognition by Quran Lab</a><a href="https://github.com/manex-tech/musmi">GitHub</a></footer>
+
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

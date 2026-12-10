@@ -1,196 +1,162 @@
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+
 :root {
-  --studio-bg: #eaf0e9;
-  --studio-paper: #ffffffa8;
-  --studio-ink: #172d27;
-  --studio-muted: #54665e;
-  --studio-accent: #103c34;
-  --studio-line: #536d6429;
-  --studio-tint: #d9e8dec2;
+  --studio-ink: #212725;
+  --studio-muted: #53605c;
+  --studio-green: #306951;
+  --studio-edge: #ffffffea;
+  --studio-glass: linear-gradient(180deg, #ffffffe8, #e8f0f096);
+  --studio-shadow: 0 7px 19px #2e3d381f;
+  --studio-canvas: linear-gradient(116deg, #f5f2ec 4%, #f5f6f2 54%, #dce5e4 96%);
 }
-html { background: var(--studio-bg); }
+
+html { background: #e3e6e3; }
 .studio {
   margin: 0;
-  background:
-    radial-gradient(ellipse at 7% 7%, #c6e4d4 0, transparent 44%),
-    radial-gradient(ellipse at 100% 37%, #d9d9ea 0, transparent 45%),
-    linear-gradient(155deg, #eff6eb, #f8f2e9 76%, #e5ece5);
-  background-repeat: no-repeat;
   color: var(--studio-ink);
-  font: 400 16px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+  background: var(--studio-canvas);
+  min-height: 100svh;
+  font: 400 16px/1.5 Inter, system-ui, sans-serif;
 }
 .studio *, .studio *::before, .studio *::after { box-sizing: border-box; }
 .studio a { color: inherit; text-decoration: none; }
-.studio :focus-visible { outline: 2px solid #447960; outline-offset: 3px; }
-.studio #app { width: min(100%, 1200px); max-width: none; overflow-x: clip; padding: 25px clamp(15px, 4vw, 45px); margin: 0 auto; }
-.studio .app-main { overflow: visible; position: static; }
-.studio .app-main::before, .studio .app-main::after { content: none; }
-.studio-bar {
+.studio :focus-visible { outline: 2px solid var(--studio-green); outline-offset: 3px; }
+.studio #app {
+  width: min(100%, 1196px);
+  max-width: none;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 23px clamp(14px, 4vw, 24px) max(16px, env(safe-area-inset-bottom));
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+}
+.studio .app-main { display: block; width: 100%; min-width: 0; }
+.studio .app-main::before, .studio .app-main::after { content: none; }
+.studio-bar, .glass-dock, .studio .practice-card, .studio #tajweed-review {
+  background: var(--studio-glass);
+  border: 1px solid var(--studio-edge);
+  box-shadow: var(--studio-shadow);
+  backdrop-filter: blur(10px);
+}
+.studio-bar {
+  min-height: 56px;
+  border-radius: 28px;
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding-bottom: 18px;
-  margin-bottom: 27px;
-  border-bottom: 1px solid var(--studio-line);
+  justify-content: space-between;
+  padding: 0 19px;
+  z-index: 2;
 }
-.musmi-brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
-.musmi-brand .brand-signature { color: #174d41; font: 400 38px/1.05 Amiri, "Amiri Quran", serif; padding: 2px 3px 8px; }
-.brand-divider { width: 1px; height: 24px; background: #486e5e55; }
-.musmi-brand strong { font: 400 24px/1 Newsreader, Georgia, serif; letter-spacing: -.035em; }
-.brand-apostrophe { color: #5a7468; }
-.studio-bar nav { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 10px; background: #ffffff50; border: 1px solid #ffffffa0; }
-.studio-bar nav a { display: block; min-height: 40px; padding: 10px 13px; border-radius: 7px; font-size: 14px; }
-.studio-bar nav a.active { background: var(--studio-paper); font-weight: 650; }
-.studio-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 20px; }
-.studio-session, .practice-card, .studio .tech {
-  min-width: 0;
-  border: 1px solid #ffffffc7;
-  border-radius: 25px;
-  background: var(--studio-paper);
-  box-shadow: 0 12px 30px #213f3010, inset 0 1px 0 #ffffffd9;
-  backdrop-filter: blur(16px) saturate(125%);
-}
-.studio-session { padding: clamp(22px, 5vw, 48px); display: grid; gap: 18px; }
-.studio-welcome h2 { max-width: 13ch; text-wrap: balance; }
-.studio .studio-welcome { display: grid; gap: 22px; text-align: start; padding: 0; }
-.studio-welcome h2, .home-copy h1 {
-  font: 400 clamp(48px, 7vw, 85px)/.96 Newsreader, Georgia, serif;
-  letter-spacing: -.063em;
-  margin: 0 0 17px;
-}
-.studio-welcome p, .studio-start p, .home-copy > p, .challenge-content > p, .studio .passage-form > p { color: var(--studio-muted); max-width: 41ch; margin: 0; }
-.studio-start { display: grid; justify-items: start; gap: 11px; }
-.studio-start p { font-size: 13px; }
-.studio-verse {
-  position: relative;
-  margin: 0;
-  padding: clamp(19px, 4vw, 33px);
+.musmi-brand { display: flex; gap: 13px; align-items: center; }
+.musmi-brand .brand-signature { font: 400 30px/1.65 Amiri, serif; color: #233730; letter-spacing: -.5px; }
+.musmi-brand strong { font-size: 12px; font-weight: 600; }
+.page-label { font-size: 13px; font-weight: 500; color: var(--studio-muted); }
+
+.studio-layout { min-height: max(670px, calc(100svh - 97px)); display: flex; flex-direction: column; align-items: stretch; }
+.studio-session { display: contents; }
+.studio #view-idle { flex: 1; padding-top: clamp(58px, 11vh, 108px); min-height: 240px; }
+.reading-preview { margin: 0; text-align: center; }
+.reading-preview figcaption, .studio .place { color: var(--studio-muted); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.reading-preview p, .studio .ayah {
+  margin: 9px auto 0;
+  max-width: 23ch;
+  color: var(--studio-ink);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: 400 clamp(43px, 12vw, 57px)/1.52 Amiri, serif;
   text-align: center;
-  background: radial-gradient(ellipse at 72% 0%, #487b69, transparent 70%), linear-gradient(135deg, #0f3c32, #215549);
-  color: #f7fbec;
-  border: 1px solid #ffffff70;
-  border-radius: 25px;
-  box-shadow: 0 12px 24px #163c322e, inset 0 1px 0 #ffffff68;
-  isolation: isolate;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
-.studio-verse::before, .studio-verse::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border: 1px solid #dbf3d838;
-  border-radius: 19px;
-  pointer-events: none;
-  z-index: -1;
+.studio-practice { width: min(100%, 420px); margin: 12px auto 0; }
+.studio-practice:not(:has(details[open])) { display: none; }
+.studio .practice-card:not([open]) { display: none; }
+.studio .practice-card { border-radius: 28px; padding: 17px 19px; }
+.studio .practice-card summary { color: var(--studio-ink); font-size: 22px; font-weight: 600; cursor: pointer; }
+.studio .passage-form, .challenge-content { display: grid; gap: 10px; padding: 12px 0 0; }
+.studio .passage-form label, .studio .musabaqah-label { color: var(--studio-muted); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; min-width: 0; }
+.studio .passage-form input:not([type=checkbox]), .studio .control-select, .studio .passage-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  color: var(--studio-ink);
+  background: #ffffff40;
+  border: 0;
+  border-bottom: 1px solid #bccac5;
+  border-radius: 5px 5px 0 0;
+  padding: 5px 7px;
+  font-size: 15px;
 }
-.studio-verse::after { inset: auto 18% 15px; height: 1px; border: 0; background: linear-gradient(90deg, transparent, #d9efd955, transparent); }
-.studio-verse p { max-width: none; color: inherit; font: 400 clamp(32px, 5vw, 60px)/1.65 Amiri, "Amiri Quran", serif; margin: 0; }
-.studio-verse figcaption { color: #d0e1d4; font-size: 13px; }
+.studio .passage-range { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.studio .riwaya-option { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 29px; }
+.studio .riwaya-option input { width: 16px; height: 16px; accent-color: var(--studio-green); }
+.challenge-content > p { color: var(--studio-muted); font-size: 13px; }
+.picker-actions, .challenge-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.studio .text-btn { min-height: 44px; padding: 4px 8px; color: var(--studio-muted); cursor: pointer; font-size: 13px; }
+
+.glass-dock {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(4px, 1.7vw, 8px);
+  border-radius: 32px;
+  padding: 7px;
+  margin: 14px auto 0;
+}
 .studio .primary-btn, .studio .secondary-btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  min-height: 45px;
-  border-radius: 999px;
-  padding: 10px 19px;
-  border: 1px solid transparent;
-  font: 600 14px/1.3 "IBM Plex Sans", system-ui, sans-serif;
-  letter-spacing: 0;
+  width: auto;
+  min-height: 46px;
+  padding: 8px clamp(10px,3vw,17px);
+  border: 1px solid var(--studio-edge);
+  border-radius: 23px;
+  box-shadow: 0 3px 10px #2e3d3812;
+  color: var(--studio-ink);
+  background: var(--studio-glass);
+  font: 600 14px/1.2 Inter, system-ui, sans-serif;
+  letter-spacing: normal;
   text-transform: none;
   text-decoration: none;
-  cursor: pointer;
-  box-shadow: none;
-}
-.studio .primary-btn, .studio a.primary-btn { background: linear-gradient(145deg, #275649, #123b33); color: #fff; }
-.studio .primary-btn:hover { background: #1f5749; }
-.studio .secondary-btn { background: var(--studio-tint); color: var(--studio-ink); border-color: var(--studio-line); }
-.studio-practice { display: grid; gap: 12px; min-width: 0; }
-.studio .practice-card { padding: 0 18px; }
-.studio .practice-card summary, .studio .tech summary {
-  padding: 15px 0;
-  font-weight: 650;
-  font-size: 17px;
+  white-space: nowrap;
   cursor: pointer;
 }
-.studio .practice-card[open] summary { border-bottom: 1px solid var(--studio-line); }
-.studio .passage-form, .challenge-content { padding: 15px 0 18px; display: grid; gap: 12px; min-width: 0; }
-.studio .passage-form > p, .challenge-content > p { font-size: 14px; }
-.studio .passage-form label, .studio .musabaqah-label { color: var(--studio-ink); font-size: 13px; font-weight: 600; min-width: 0; }
-.studio .passage-form input:not([type=checkbox]), .studio .control-select, .studio .passage-form select {
-  background: #fff;
-  color: var(--studio-ink);
-  border: 1px solid var(--studio-line);
-  border-radius: 8px;
-  padding: 8px;
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-}
-.studio .passage-range { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.studio .riwaya-option { display: flex; flex-direction: row; align-items: center; gap: 9px; font-weight: 400; min-height: 38px; text-transform: none; letter-spacing: 0; }
-.studio .riwaya-option input { min-height: 0; width: 17px; height: 17px; accent-color: var(--studio-accent); flex: none; }
-.challenge-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.studio .challenge-actions button { width: auto; flex: 1 0 auto; }
-.studio .tech { padding: 0 16px; border-radius: 12px; }
-.studio .tech summary { font-size: 14px; }
-.studio .tech dl { padding-bottom: 14px; }
-.studio .recitation, .studio .notes-wrap { background: transparent; border: 0; padding: 0; margin: 0; min-width: 0; }
-.studio .ayah, .studio .mushaf-frame, .studio .studio-transcript {
-  border: 1px solid var(--studio-line);
-  border-radius: 13px;
-  background: #f3f6ef;
-}
-.studio .ayah { padding: 17px 12px; overflow-wrap: anywhere; }
-.studio .studio-transcript { margin-top: 12px; padding: 13px; overflow-wrap: anywhere; }
-.studio-transcript h3 { font-size: 14px; margin-bottom: 6px; }
-.studio-transcript p { min-height: 1.5em; margin: 0; }
-.studio #tajweed-review { padding: 15px; background: var(--studio-tint); border: 1px solid var(--studio-line); border-radius: 12px; text-align: start; }
-.studio #tajweed-review h3 { font-size: 18px; margin-bottom: 6px; }
+.studio .primary-btn, .studio a.primary-btn { color: var(--studio-green); background: #dfede4f5; }
+.studio .primary-btn:hover { background: #d0e5d8; }
+.studio .secondary-btn:hover { background: #ffffffed; }
+.studio .more-btn { font-size: 18px; padding-inline: 8px; min-width: 37px; }
+.studio .recitation { flex: 1; width: min(100%, 800px); margin: 0 auto; padding-top: clamp(42px,9vh,96px); border: 0; background: transparent; text-align: center; }
+.recording-state { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 clamp(28px, 8vh, 76px); color: var(--studio-green); font-size: 13px; font-weight: 600; }
+.recording-state span { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--studio-green); }
+.studio[data-view="stopped"] .recording-state, .studio[data-view="stopped"] #hint { display: none; }
+.studio .place-row { justify-content: center; margin-bottom: 3px; }
+.studio .mode-pill-btn { min-height: 34px; font-size: 12px; }
+.studio .single-ayah-imam-bar { margin: 8px auto; max-width: 430px; background: transparent; flex-wrap: wrap; }
+.studio[data-view="listening"] .single-ayah-imam-bar, .studio:not([data-view="idle"]) .studio-practice { display: none; }
+.studio #hint { margin: 20px auto 0; color: var(--studio-muted); font-size: 13px; }
+.studio .studio-transcript { margin: 14px auto 0; font-size: 13px; color: var(--studio-muted); max-width: 420px; }
+.studio-transcript summary { cursor: pointer; }
+.studio-transcript p { margin-top: 8px; overflow-wrap: anywhere; }
+
+.studio #view-stopped { padding: 12px 0 0; }
+.studio #tajweed-review { width: min(100%,420px); margin: 12px auto 0; padding: 19px 21px; border-radius: 28px; text-align: start; }
+.studio #tajweed-review h3 { font-size: 23px; line-height: 1.25; margin: 0 0 14px; }
 .studio #tajweed-flags { padding-inline-start: 18px; list-style: disc; overflow-wrap: anywhere; }
-.studio #tajweed-flags li + li { margin-top: 8px; }
-.studio #tajweed-review .demo-note { margin-top: 9px; color: var(--studio-muted); }
-.studio-footer { display: flex; flex-wrap: wrap; gap: 9px 22px; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--studio-line); font-size: 13px; color: var(--studio-muted); }
-.studio-footer span { margin-inline-end: auto; }
-.studio-footer a:hover { text-decoration: underline; }
-@media (max-width: 720px) {
-  .studio #app { padding-top: 13px; }
-  .studio-bar { margin-bottom: 14px; padding-bottom: 12px; flex-wrap: wrap; }
-  .musmi-brand { gap: 6px; }
-  .musmi-brand .brand-signature { font-size: 32px; }
-  .musmi-brand strong { font-size: 21px; }
-  .studio-bar nav a { padding-inline: 9px; }
-  .studio-layout { grid-template-columns: minmax(0,1fr); gap: 13px; }
-  .studio-session, .practice-card { border-radius: 16px; }
-  .studio .place-row, .studio .single-ayah-imam-bar { flex-wrap: wrap; }
+.studio #tajweed-review .demo-note { margin-top: 9px; color: var(--studio-muted); text-align: start; }
+.studio #view-loading, .studio #view-load-error, .studio #view-mic-pending, .studio #view-mic-error { margin: auto; width: min(100%,420px); }
+@media (min-width: 700px) {
+  .studio #view-idle { padding-top: clamp(74px,17vh,178px); }
+  .reading-preview p, .studio .ayah { font-size: clamp(57px,7.3vw,87px); }
 }
-.studio[data-view]:not([data-view="idle"]):not([data-view="stopped"]) .studio-layout { grid-template-columns: minmax(0,1fr); }
-.studio[data-view]:not([data-view="idle"]):not([data-view="stopped"]) .studio-practice { display: none; }
-.studio-practice {
-  gap: 0;
-  border: 1px solid #ffffffbf;
-  border-radius: 23px;
-  background: #ffffff59;
-  backdrop-filter: blur(14px);
-  padding: 0 17px;
+@media (prefers-reduced-transparency: reduce) {
+  .studio-bar, .glass-dock, .studio .practice-card, .studio #tajweed-review { background: #f6f8f6; backdrop-filter: none; }
 }
-.studio .studio-practice .practice-card, .studio .studio-practice .tech {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-}
-.studio .studio-practice > details + details { border-top: 1px solid var(--studio-line); }
-.studio .practice-card[open] summary { border-bottom: 0; }
-.studio .practice-card summary, .studio .tech summary { padding: 17px 0; }
-.studio .passage-form, .challenge-content { padding-top: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .studio .view:not([hidden]) { animation: glass-in 220ms ease-out both; }
-  .studio .primary-btn, .studio .secondary-btn { transition: background-color 160ms, box-shadow 160ms; }
-  @keyframes glass-in {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
+  .studio .practice-card[open], .studio #tajweed-review:not([hidden]) { animation: glass-enter 175ms ease-out both; }
+  @keyframes glass-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 }
