@@ -1270,7 +1270,9 @@ nav { gap: 18px; }
 @media (max-width: 600px) {
   #app { padding-top: 12px; }
   .nav-edge { margin-bottom: 20px; }
+  .app-main { overflow-x: clip; }
   .app-main::before { width: 190px; top: -35px; right: -105px; }
+  .musabaqah-label, .imam-select-row .control-select { min-width: 0; max-width: 100%; }
   .bench { border-radius: 20px; }
   .bench::before { right: 18px; top: 16px; font-size: 18px; }
   .bench::after { width: 78px; height: 78px; left: -48px; bottom: 80px; }
