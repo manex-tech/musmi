@@ -101,3 +101,32 @@ export async function runLiveVectors() {
   if (!compared) throw new Error("No official clip matched its published vectors.");
   return {model:model.version, calibration:calibration.sha256, compared, clips:actualClips.size};
 }
+
+export async function verifyAyahFollowing() {
+  const { loadAyahIndex } = await import("../src/lib/ayah-follower");
+  const { indexQuran } = await import("../src/lib/quran-words");
+  const client = await TajweedClient.create({ key: import.meta.env.VITE_QURANLAB_KEY });
+  const model = await client.model();
+  const quran = indexQuran(await (await fetch("/quran.json")).json());
+  const started = performance.now();
+  const index = await loadAyahIndex(model, quran);
+  if (!index) throw new Error("The SDK did not supply its Quran reference.");
+  const indexedMs = Math.round(performance.now() - started);
+  const results = [];
+  for (const clip of model.sampleClips.filter(clip => clip.kind === "clean" || /_\d{6}$/.test(clip.name))) {
+    const expected = clip.name.match(/_(\d{3})(\d{3})$/);
+    if (!expected) continue;
+    const session = await model.listen({ from: clip, backend: "cpu", pace: "fast" });
+    let current;
+    for await (const { decoded } of session.chunks) {
+      const end = decoded.isFinal ? decoded.tokens.length : decoded.settled;
+      current = index.match(decoded.tokens.slice(Math.max(0,end-48),end).map(token => token.id), current) ?? current;
+    }
+    if (current?.surah !== Number(expected[1]) || current?.ayah !== Number(expected[2])) {
+      throw new Error("Unexpected position for " + clip.name + ": " + JSON.stringify(current));
+    }
+    results.push({clip: clip.name, surah: current.surah, ayah: current.ayah});
+  }
+  if (!results.length) throw new Error("No known official clips were available.");
+  return { indexedMs, results };
+}

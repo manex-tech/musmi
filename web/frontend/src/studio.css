@@ -160,3 +160,12 @@ html { background: #e3e6e3; }
   .studio .practice-card[open], .studio #tajweed-review:not([hidden]) { animation: glass-enter 175ms ease-out both; }
   @keyframes glass-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 }
+
+@font-face {
+  font-family: "Amiri Quran";
+  src: url("../help/fonts/amiri-quran-arabic-400-normal.woff2") format("woff2");
+  font-display: swap;
+}
+.studio .reading-preview p, .studio .ayah, .studio .mushaf-page-content {
+  font-family: "Amiri Quran", Amiri, serif;
+}

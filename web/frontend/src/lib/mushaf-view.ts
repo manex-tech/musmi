@@ -1,4 +1,4 @@
-import type { WordRef } from "@tilawa/core";
+import type { AyahPosition } from "./ayah-follower";
 import { getJuzForPage, getPageForVerse, getPageVerses, TOTAL_PAGES } from "./mushaf";
 import { displayIndex, type QuranText } from "./quran-words";
 import { imamApi, IMAMS } from "./imam-api";
@@ -15,7 +15,7 @@ export class MushafViewer {
   private container: HTMLElement;
   private quran: QuranText;
   private currentPage = 1;
-  private activeWord: WordRef | null = null;
+  private activeWord: AyahPosition | null = null;
   private autoFollow = true;
   private onPageChange?: (page: number) => void;
 
@@ -226,7 +226,7 @@ export class MushafViewer {
    * Called on every tracker PositionEvent.
    * Detects the page and turns pages automatically if needed.
    */
-  highlightWord(w: WordRef, allowPageTurn = true) {
+  highlightWord(w: AyahPosition, allowPageTurn = true) {
     this.activeWord = w;
     const pageOfWord = getPageForVerse(w.surah, w.ayah);
 
@@ -248,7 +248,7 @@ export class MushafViewer {
         span.classList.remove("said");
         foundCurrent = true;
         // Smoothly scroll active word into center if container is overflowing
-        span.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+        if (!this.container.hidden) span.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
       } else {
         span.classList.remove("current");
         if (!foundCurrent) {

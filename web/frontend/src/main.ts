@@ -4,8 +4,9 @@ import "./style.css";
 import "./studio.css";
 import { ayahKey, indexQuran, surahList, type QuranText, type QuranVerse } from "./lib/quran-words";
 import { getPageForVerse, getRandomAyahInJuz } from "./lib/mushaf";
+import { loadAyahIndex, type AyahIndex, type AyahPosition } from "./lib/ayah-follower";
 import { MushafViewer } from "./lib/mushaf-view";
-import { TajweedClient, type TajweedHeads, type TajweedModel, type TajweedSession } from "@quran-lab/tajweedformer";
+import { TajweedClient, type TajweedDecoded, type TajweedHeads, type TajweedModel, type TajweedSession } from "@quran-lab/tajweedformer";
 import { feedbackHeads } from "./feedback/engine";
 import { reviewAyah } from "./feedback/review";
 import { imamApi } from "./lib/imam-api";
@@ -79,6 +80,8 @@ function getModel() {
 }
 
 let lastPassage: Passage | undefined;
+let currentAyah: AyahPosition | undefined;
+let activeViewer: MushafViewer | undefined;
 let pending: AbortController | undefined;
 let take: TajweedSession | undefined;
 let finishTake: (() => Promise<TajweedHeads>) | undefined;
@@ -132,6 +135,7 @@ async function showSampleResult(heard: string | null) {
 async function start(passage?: Passage, useSample = false) {
   if (take || pending) return;
   lastPassage = passage;
+  currentAyah = passage && {surah: passage.surah, ayah: passage.fromAyah, word: 1};
   const request = new AbortController();
   pending = request;
   $("heard").textContent = "";
@@ -143,11 +147,12 @@ async function start(passage?: Passage, useSample = false) {
     if (request.signal.aborted) return;
 
     const viewer = new MushafViewer({ container: $("mushaf-container"), quran });
+    activeViewer = viewer;
     const verse = passage && quran.get(ayahKey(passage.surah, passage.fromAyah));
     viewer.setPage(passage ? getPageForVerse(passage.surah, passage.fromAyah) : 1);
     $("ayah").textContent = verse?.words.join(" ") ?? "";
     $("place").textContent = verse && passage ? verse.surahNameEn + " " + ayahKey(passage.surah, passage.fromAyah) : "Free recitation";
-    $("hint").textContent = passage ? "Recite the selected passage." : "Recite whenever you’re ready.";
+    $("hint").textContent = "Recite a few words so Musmi can find your place.";
     $("single-ayah-imam-bar").hidden = !passage;
     const review = !useSample && passage && passage.fromAyah === passage.toAyah
       && !$<HTMLInputElement>("passage-other-riwaya").checked;
@@ -165,19 +170,61 @@ async function start(passage?: Passage, useSample = false) {
     take = session;
     let finished: Promise<TajweedHeads> | undefined;
     finishTake = () => finished ??= session.finish();
-    if (passage) session.reportRecited(passage.surah, passage.fromAyah, passage.toAyah);
+
+    let follower: AyahIndex | null = null;
+    let lastDecoded: TajweedDecoded | undefined;
+    let followed: AyahPosition | undefined;
+    let firstFollowed: AyahPosition | undefined;
+    let continuous = true;
+    let offPassage = false;
+    const selectLocation = (decoded: TajweedDecoded) => {
+      const settled = decoded.isFinal ? decoded.tokens.length : decoded.settled;
+      const unitIds = decoded.tokens.slice(Math.max(0, settled - 48), settled).map(token => token.id);
+      const match = follower?.match(unitIds, followed);
+      if (!match) return;
+      const text = quran.get(ayahKey(match.surah, match.ayah));
+      if (!text) return;
+      if (followed?.surah === match.surah && followed.ayah === match.ayah && followed.word === match.word) return;
+      if (followed && (followed.surah !== match.surah || match.ayah < followed.ayah || match.ayah > followed.ayah + 1)) continuous = false;
+      if (passage && (match.surah !== passage.surah || match.ayah < passage.fromAyah || match.ayah > passage.toAyah)) offPassage = true;
+      const changedVerse = followed?.surah !== match.surah || followed.ayah !== match.ayah;
+      followed = match;
+      firstFollowed ??= match;
+      currentAyah = match;
+      if (changedVerse) {
+        $("ayah").textContent = text.words.join(" ");
+        $("place").textContent = text.surahNameEn + " · " + ayahKey(text.surah, text.ayah);
+        $("hint").textContent = "Following your recitation.";
+        $("single-ayah-imam-bar").hidden = false;
+      }
+      viewer.highlightWord(match);
+    };
+    void loadAyahIndex(model, quran).then(index => {
+      if (take !== session) return;
+      follower = index;
+      if (lastDecoded) selectLocation(lastDecoded);
+    }).catch(error => console.warn("Ayah following is temporarily unavailable", error));
+
     show("listening");
     pending = undefined;
     let heard = "";
     for await (const { decoded } of session.chunks) {
+      lastDecoded = decoded;
+      selectLocation(decoded);
       heard = decoded.text;
       $("heard").textContent = heard;
       $("heard").dataset.final = String(decoded.isFinal);
     }
+    if (!useSample && continuous && firstFollowed && followed) {
+      session.reportRecited(followed.surah, firstFollowed.ayah, followed.ayah);
+    }
     if (useSample) await showSampleResult(heard);
     $("summary").textContent = heard ? "Recitation complete." : "No recitation was detected.";
     show("stopped");
-    if (review && heard && passage) {
+    if (review && heard && passage && offPassage) {
+      $("tajweed-review").hidden = false;
+      $("tajweed-status").textContent = "The recitation moved outside the selected ayah. Choose the ayah you want to review and recite it once.";
+    } else if (review && heard && passage) {
       $("tajweed-review").hidden = false;
       $("tajweed-status").textContent = "Checking the completed ayah…";
       try {
@@ -359,7 +406,11 @@ $("btn-toggle-view")?.addEventListener("click", () => {
   singleVerseMode = !singleVerseMode;
   $("mushaf-container").hidden = singleVerseMode;
   $("ayah").hidden = !singleVerseMode;
-  $("btn-toggle-view").textContent = singleVerseMode ? "Full Page View" : "Single Verse View";
+  $("btn-toggle-view").textContent = singleVerseMode ? "Full Page View" : "Ayah View";
+  if (!singleVerseMode && currentAyah && activeViewer) {
+    activeViewer.setPage(getPageForVerse(currentAyah.surah, currentAyah.ayah));
+    activeViewer.highlightWord(currentAyah, false);
+  }
 });
 
 // Wire Imam selector in the single-verse bar
@@ -378,9 +429,8 @@ $("btn-play-verse-imam")?.addEventListener("click", async () => {
     txt.textContent = "Listen to Imam";
     return;
   }
-  const w = lastPassage;
-  const s = w?.surah ?? 1;
-  const a = w?.fromAyah ?? 1;
+  const s = currentAyah?.surah ?? 1;
+  const a = currentAyah?.ayah ?? 1;
   txt.textContent = "Stop";
   waveEl.hidden = false;
   try {
@@ -421,5 +471,5 @@ show("idle");
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("quranlab-sample")) {
   void start(undefined, true);
 } else {
-  void getModel().catch(() => undefined);
+  void Promise.all([getModel(), loadQuran()]).then(([model, quran]) => loadAyahIndex(model,quran)).catch(() => undefined);
 }
