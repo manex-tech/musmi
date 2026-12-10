@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Musmi — Just recite. Musmi follows.</title>
     <meta name="title" content="Musmi (مُسْمِع) — Intelligent Quran Reader" />
-    <meta name="description" content="Just recite. Musmi follows. An intelligent Quran companion that recognizes where you are and follows your recitation." />
+    <meta name="description" content="Practice Quran recitation with Musmi." />
     <meta name="robots" content="index, follow" />
     <meta name="application-name" content="Musmi" />
     <meta name="theme-color" content="#0B382E" />
@@ -14,7 +14,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Musmi" />
     <meta property="og:title" content="Musmi (مُسْمِع) — Just recite. Musmi follows." />
-    <meta property="og:description" content="An intelligent Quran reader that recognizes where you are and follows your recitation." />
+    <meta property="og:description" content="Practice Quran recitation with Musmi." />
     <meta property="og:url" content="https://musmi.vercel.app" />
     <meta property="og:image" content="https://musmi.vercel.app/meta-image.png" />
     <meta property="og:image:type" content="image/png" />
@@ -23,7 +23,7 @@
     <meta property="og:image:alt" content="Musmi following a Quran recitation word by word." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Musmi (مُسْمِع) — Just recite. Musmi follows." />
-    <meta name="twitter:description" content="An intelligent Quran reader that recognizes where you are and follows your recitation." />
+    <meta name="twitter:description" content="Practice Quran recitation with Musmi." />
     <meta name="twitter:image" content="https://musmi.vercel.app/meta-image.png" />
   </head>
   <body data-view="idle">
@@ -57,9 +57,8 @@
               <div class="musabaqah-card">
                 <div class="musabaqah-card-header">
                   <span class="musabaqah-badge">Musabaqah Mode (المسابقة)</span>
-                  <span id="musabaqah-score-pill" class="score-pill" hidden>Score: <strong id="musabaqah-live-score">100</strong></span>
                 </div>
-                <p class="demo-copy">Select a Juz. The Imam recites a random verse from it. When the chime sounds, continue reciting. If you make a mistake, a chime sounds, a red light signals, and the Imam recites the correct verse before you resume.</p>
+                <p class="demo-copy">Select a Juz. The Imam recites a random verse from it. When the chime sounds, continue reciting.</p>
                 <div class="musabaqah-controls">
                   <div class="musabaqah-row">
                     <label class="musabaqah-label" style="flex: 1;">
@@ -122,13 +121,13 @@
                 </div>
               </div>
 
-              <p class="demo-note">The first start downloads up to 70 MB, once.<br />Your audio stays on this device.</p>
+              <p class="demo-note">The first start downloads the model (about 56 MB). Recitation is processed on this device.</p>
             </div>
 
             <div id="view-loading" class="view" hidden>
               <div class="state-content">
                 <h3>Getting ready…</h3>
-                <p id="loading-detail" class="demo-copy">Downloading once. Next time Musmi‘ starts straight away, even offline.</p>
+                <p id="loading-detail" class="demo-copy">Downloading the recitation model. Later visits can use the cached model.</p>
               </div>
               <div class="progress-track" id="progress-track" role="progressbar" aria-label="Getting ready" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress"></div></div>
               <p id="progress-label" class="demo-note">0%</p>
@@ -163,13 +162,11 @@
             <div id="recitation" class="recitation" hidden>
               <div class="place-row">
                 <div class="place-meta">
-                  <span id="judge-light" class="judge-light" title="Judge mistake signal" hidden></span>
                   <p id="place" class="place">Listening</p>
                 </div>
                 <div class="view-mode-toggle">
                   <button id="btn-toggle-view" class="mode-pill-btn" type="button">Full Page View</button>
                 </div>
-                <span id="level" class="level" aria-hidden="true"><span></span></span>
               </div>
 
               <!-- Dedicated Imam bar for Single Verse View -->
@@ -203,29 +200,17 @@
               <!-- Full Page Mushaf (defaulted hidden) -->
               <div id="mushaf-container" class="mushaf-container" hidden></div>
 
-              <p id="hint" class="hint">Recite a few words. Musmi‘ will find your place.</p>
-              <div id="notes-wrap" class="notes-wrap" hidden>
-                <h3 class="notes-title">Worth a second look</h3>
-                <ol id="notes" class="notes" aria-live="polite"></ol>
+              <p class="demo-note">What the model heard</p><p id="heard" class="hint" dir="auto"></p>
+              <p id="hint" class="hint">Recite whenever you’re ready.</p>
               </div>
-            </div>
 
             <div id="view-listening" class="view" hidden>
               <button id="btn-stop" class="secondary-btn" type="button"><span class="stop-icon" aria-hidden="true"></span><span>Stop</span></button>
-              <p class="demo-note muted">Microphone on · audio stays on this device</p>
+              <p class="demo-note muted">Recitation is processed on this device</p>
             </div>
 
             <div id="view-stopped" class="view" hidden>
-              <div id="musabaqah-results-card" class="musabaqah-results-card" hidden>
-                <div class="results-badge" id="results-grade-badge">Mumtaz (ممتاز)</div>
-                <h3 id="results-score-title">Final Score: 100/100</h3>
-                <p id="results-detail" class="muted"></p>
-              </div>
               <p id="summary" class="summary"></p>
-              <div id="stopped-mistakes-wrap" class="notes-wrap" hidden>
-                <h3 class="notes-title">Mistakes Review</h3>
-                <ol id="stopped-notes" class="notes"></ol>
-              </div>
               <button id="btn-again" class="primary-btn" type="button">Recite again</button>
             </div>
 
@@ -247,15 +232,15 @@
             <details id="tech" class="disclosure tech">
               <summary>System & Device Details</summary>
               <dl id="tech-list">
-                <dt>Runs on</dt><dd id="tech-backend">Not loaded yet. Uses WebGPU where available and falls back to WebAssembly (WASM).</dd>
+                <dt>Runs on</dt><dd id="tech-backend">TajweedFormer V4 runs locally in your browser with WebAssembly.</dd>
               </dl>
             </details>
           </section>
       </main>
       <footer class="colophon">
         <span>Musmi‘ (مُسْمِع) · by <a href="https://github.com/manex-tech" target="_blank" rel="noopener"><strong>Manex Technologies</strong></a></span>
-        <span class="footer-note">Built on the open-source <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener">Tilawa</a> engine by Yazin Alirhayim and contributors.</span>
-        <a href="https://github.com/manex-tech/tilawa" target="_blank" rel="noopener">GitHub ↗</a>
+        <span class="footer-note">Recitation recognition by <a href="https://quranlab.ai/" target="_blank" rel="noopener">Quran Lab</a>.</span>
+        <a href="https://github.com/manex-tech/musmi" target="_blank" rel="noopener">GitHub ↗</a>
       </footer>
     </div>
     <script type="module" src="/src/main.ts"></script>

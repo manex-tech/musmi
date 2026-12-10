@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.9",
+    "@quran-lab/tajweedformer": "4.1.0",
     "@tilawa/core": "2.0.0",
     "hono": "^4.12.3"
   },

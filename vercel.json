@@ -4,7 +4,7 @@
   "outputDirectory": "web/frontend/dist",
   "headers": [
     {
-      "source": "/(.*)",
+      "source": "/help/:path*",
       "headers": [
         {
           "key": "Cross-Origin-Opener-Policy",

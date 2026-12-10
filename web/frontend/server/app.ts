@@ -36,9 +36,6 @@ export function createApp(env = process.env) {
       }
       return;
     }
-    // COOP/COEP for SharedArrayBuffer on the demo.
-    c.header("Cross-Origin-Opener-Policy", "same-origin");
-    c.header("Cross-Origin-Embedder-Policy", "require-corp");
     if (path === "/sw.js" || path === "/index.html" || path === "/") {
       c.header("Cache-Control", "no-cache, no-store, must-revalidate");
     } else if (path.startsWith("/assets/")) {

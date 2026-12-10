@@ -1,5 +1,4 @@
-import type { CheckerEvent, WordRef } from "@tilawa/core";
-import { EXPLAIN, isShown } from "./explain";
+import type { WordRef } from "@tilawa/core";
 import { getJuzForPage, getPageForVerse, getPageVerses, TOTAL_PAGES } from "./mushaf";
 import { displayIndex, type QuranText } from "./quran-words";
 import { imamApi, IMAMS } from "./imam-api";
@@ -17,7 +16,6 @@ export class MushafViewer {
   private quran: QuranText;
   private currentPage = 1;
   private activeWord: WordRef | null = null;
-  private marks = new Map<string, CheckerEvent>();
   private autoFollow = true;
   private onPageChange?: (page: number) => void;
 
@@ -60,7 +58,7 @@ export class MushafViewer {
           </div>
         </div>
         <div class="mushaf-footer">
-          <span class="mushaf-status" id="mushaf-status">Free Recite & Auto-Detection</span>
+          <span class="mushaf-status" id="mushaf-status">Browse the Mushaf</span>
           <label class="mushaf-toggle-label">
             <input type="checkbox" id="mushaf-autoturn" checked /> Auto-follow
           </label>
@@ -217,10 +215,6 @@ export class MushafViewer {
       this.pageContentEl.append(ayahWrap);
     }
 
-    // Reapply any active marks for this page
-    for (const m of this.marks.values()) {
-      this.applyMarkToDom(m);
-    }
 
     // Reapply active word highlight if it belongs to this page
     if (this.activeWord) {
@@ -266,46 +260,11 @@ export class MushafViewer {
     }
   }
 
-  /** Record and highlight a checker mistake. */
-  addCheckerMistake(e: CheckerEvent) {
-    if (!isShown(e)) return;
-    if (e.state === "confirmed") {
-      this.marks.set(e.id, e);
-      this.applyMarkToDom(e);
-    } else if (e.state === "resolved") {
-      this.marks.delete(e.id);
-      this.removeMarkFromDom(e);
-    }
-  }
-
-  private applyMarkToDom(e: CheckerEvent) {
-    const dispIdx = displayIndex(e.location.surah, e.location.ayah, e.location.word);
-    const key = `${e.location.surah}:${e.location.ayah}:${dispIdx}`;
-    const span = this.wordSpanMap.get(key);
-    if (!span) return;
-
-    span.classList.add("mark");
-    span.dataset.mark = e.errorClass;
-    span.title = (EXPLAIN as Record<string, { label: string; text: string }>)[e.errorClass]?.text ?? e.errorClass;
-  }
-
-  private removeMarkFromDom(e: CheckerEvent) {
-    const dispIdx = displayIndex(e.location.surah, e.location.ayah, e.location.word);
-    const key = `${e.location.surah}:${e.location.ayah}:${dispIdx}`;
-    const span = this.wordSpanMap.get(key);
-    if (span) {
-      span.classList.remove("mark");
-      delete span.dataset.mark;
-    }
-  }
-
   /** Clears recitation highlights for a new session. */
   resetHighlights() {
     this.activeWord = null;
-    this.marks.clear();
     for (const span of this.wordSpanMap.values()) {
-      span.classList.remove("said", "current", "mark");
-      delete span.dataset.mark;
+      span.classList.remove("said", "current");
     }
   }
 }

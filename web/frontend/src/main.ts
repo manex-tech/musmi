@@ -1,33 +1,14 @@
 import "@fontsource/amiri/400.css";
 import "./arabic-font.css";
 import "./style.css";
-import { ayahsRecited, type CheckerEvent, type EngineEvent, type MemorizationPassage, type PositionEvent, type TilawaSession, type WordRef } from "@tilawa/core";
-// The engine (and onnxruntime-web, most of the JavaScript) loads when the user presses Start.
-import type { LoadProgress, Microphone, Tilawa } from "@tilawa/core/web";
-import { EXPLAIN, isShown } from "./lib/explain";
-import { ayahKey, displayIndex, indexQuran, surahList, type QuranText, type QuranVerse } from "./lib/quran-words";
+import { ayahKey, indexQuran, surahList, type QuranText, type QuranVerse } from "./lib/quran-words";
 import { getPageForVerse, getRandomAyahInJuz } from "./lib/mushaf";
 import { MushafViewer } from "./lib/mushaf-view";
-import { MusabaqahEngine } from "./lib/musabaqah";
+import { TajweedClient, type TajweedModel, type TajweedSession } from "@quran-lab/tajweedformer";
 import { imamApi } from "./lib/imam-api";
-import { prepareMic } from "./lib/mic";
-import { cleanupOldClient } from "./migrate";
-
-// ---------------------------------------------------------------------------------------------------------------
-// Setup
+import { playAyahAudio, playJudgeBell } from "./lib/qari-audio";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-
-/** Official immutable Tilawa V2 model, reference, and ONNX Runtime asset host. */
-const ASSET_BASE = new URL(import.meta.env.VITE_TILAWA_ASSET_BASE ?? "https://tilawa.dev/v2/", location.href).href;
-const params = new URLSearchParams(location.search);
-// Not in the UI: lets tests and developers pin a tier (?tier=lite).
-const TIER = params.get("tier") === "lite" || params.get("tier") === "full" ? (params.get("tier") as "lite" | "full") : "auto";
-
-void cleanupOldClient().then((r) => {
-  if (r.databases.length || r.caches.length || r.serviceWorkers)
-    console.info("tilawa: removed data from the previous demo", r);
-});
 
 type View = "idle" | "loading" | "load-error" | "mic-pending" | "mic-error" | "listening" | "stopped";
 const VIEWS: View[] = ["idle", "loading", "load-error", "mic-pending", "mic-error", "listening", "stopped"];
@@ -55,427 +36,166 @@ function loadQuran(): Promise<QuranText> {
   return quranPromise;
 }
 
-let tilawaPromise: Promise<Tilawa> | null = null;
-let loadAbort: AbortController | null = null;
+interface Passage {
+  surah: number;
+  fromAyah: number;
+  toAyah: number;
+}
 
-const STAGE_WEIGHT = { model: 0.75, reference: 0.2, warmup: 0.05 } as const;
-
-let ortVersion = "";
-
-function loadTilawa(): Promise<Tilawa> {
-  if (tilawaPromise) return tilawaPromise;
-  const abort = (loadAbort = new AbortController());
-  const done = { model: 0, reference: 0, warmup: 0 };
-  let cached = true;
-  tilawaPromise = Promise.all([import("@tilawa/core/web"), import("onnxruntime-web/all")]).then(([web, ort]) => {
-    ortVersion = ort.env.versions?.web ?? "";
-    return web.createTilawa({
-      assetBase: ASSET_BASE,
-      tier: TIER,
-      signal: abort.signal,
-      onProgress: (p: LoadProgress) => {
-        done[p.stage] = p.fraction;
-        if (!p.fromCache && p.stage !== "warmup" && p.fraction < 1) cached = false;
-        const overall = Object.entries(done).reduce((n, [k, f]) => n + f * STAGE_WEIGHT[k as keyof typeof done], 0);
-        const pct = Math.floor(overall * 100);
-        $("progress").style.setProperty("--progress", String(overall));
-        $("progress-track").setAttribute("aria-valuenow", String(pct));
-        $("progress-label").textContent = `${pct}%`;
-        $("loading-detail").textContent = cached
-          ? "Loading from this device."
-          : p.stage === "warmup"
-            ? "Almost there."
-            : "Downloading once. Next time Musmi‘ starts straight away, even offline.";
-      },
+let clientPromise: Promise<TajweedClient> | undefined;
+function getClient() {
+  if (!clientPromise) {
+    const key = import.meta.env.VITE_QURANLAB_KEY;
+    if (!key) return Promise.reject(new Error("Musmi’s Quran Lab key is missing."));
+    clientPromise = TajweedClient.create({ key }).catch((error: unknown) => {
+      clientPromise = undefined;
+      throw error;
     });
+  }
+  return clientPromise;
+}
+
+let modelPromise: Promise<TajweedModel> | undefined;
+function getModel() {
+  modelPromise ??= getClient().then(async (client) => {
+    await client.prefetch({ onProgress: ({ bytesDone, bytesTotal }) => {
+      if (!bytesTotal) return;
+      const fraction = bytesDone / bytesTotal;
+      const percent = Math.round(fraction * 100);
+      $("progress").style.setProperty("--progress", String(fraction));
+      $("progress-track").setAttribute("aria-valuenow", String(percent));
+      $("progress-label").textContent = percent + "%";
+    } });
+    return client.model();
+  }).catch((error: unknown) => {
+    modelPromise = undefined;
+    throw error;
   });
-  tilawaPromise.then(renderTech, () => (tilawaPromise = null));
-  return tilawaPromise;
+  return modelPromise;
 }
 
-function renderTech(t: Tilawa) {
-  const backend = t.model.backend;
-  const runsOn = backend.includes("webgpu") ? "WebGPU (your graphics chip)" : "WebAssembly (WASM, your processor)";
-  const rows: [string, string][] = [
-    ["Runs on", runsOn],
-    ["Model", `${t.model.id}@${t.model.version} (${t.model.tier} tier)`],
-    ["Engine", `@tilawa/core ${t.capabilities.sdkVersion ?? ""}, onnxruntime-web ${ortVersion}`],
-    ["Reference", t.capabilities.referenceVersion],
-    ["Cross-origin isolated", globalThis.crossOriginIsolated ? "yes" : "no"],
-    ["Assets", ASSET_BASE],
-  ];
-  if (t.model.fallbacks.length) rows.splice(1, 0, ["Skipped", t.model.fallbacks.join("; ")]);
-  const dl = $("tech-list");
-  dl.replaceChildren(
-    ...rows.flatMap(([k, v]) => {
-      const dt = document.createElement("dt");
-      dt.textContent = k;
-      const dd = document.createElement("dd");
-      dd.textContent = v;
-      return [dt, dd];
-    }),
-  );
-  dl.dataset.backend = backend;
+let lastPassage: Passage | undefined;
+let pending: AbortController | undefined;
+let take: TajweedSession | undefined;
+let prompting = false;
+
+function cancelStart() {
+  pending?.abort();
+  pending = undefined;
+  show("idle");
 }
-
-// ---------------------------------------------------------------------------------------------------------------
-// A take: one session, one microphone
-
-interface Take {
-  session: TilawaSession;
-  mic: Microphone | null;
-  events: EngineEvent[];
-  view: RecitationView;
-}
-
-let take: Take | null = null;
-let starting = false;
-
-let isMusabaqahMode = false;
-let musabaqahEngine: MusabaqahEngine | null = null;
 
 async function startMusabaqah() {
+  if (prompting || pending || take) return;
+  prompting = true;
+  const button = $<HTMLButtonElement>("btn-start-musabaqah");
+  button.disabled = true;
   imamApi.unlockAudio();
-  const reciter = $<HTMLSelectElement>("select-reciter")?.value || "alafasy";
-  const selectedJuz = Number($<HTMLSelectElement>("select-musabaqah-juz")?.value || "30");
-
-  const quran = await loadQuran();
-  const randomPrompt = getRandomAyahInJuz(selectedJuz, quran);
-
-  let surah = randomPrompt.surah;
-  let promptAyah = randomPrompt.ayah;
-  // Recite 5-7 verses from the prompt or up to the end of the surah
-  let toAyah = Math.min(randomPrompt.totalAyahsInSurah, promptAyah + 6);
-  if (toAyah <= promptAyah) {
-    toAyah = Math.min(randomPrompt.totalAyahsInSurah, promptAyah + 1);
-  }
-
-  isMusabaqahMode = true;
-  $("musabaqah-score-pill").hidden = false;
-  $("musabaqah-live-score").textContent = "100";
-  const judgeLight = $("judge-light");
-  if (judgeLight) judgeLight.hidden = true;
-
-  musabaqahEngine = new MusabaqahEngine({
-    onScoreUpdate: (score) => {
-      $("musabaqah-live-score").textContent = String(score);
-    },
-    onStateChange: (st, msg) => {
-      $("hint").textContent = msg;
-      if (judgeLight) {
-        judgeLight.hidden = st !== "correcting";
-      }
-    },
-  });
-
-  await start({ surah, fromAyah: promptAyah + 1, toAyah });
-  void musabaqahEngine.startChallenge(surah, promptAyah, reciter);
-}
-
-async function start(passage?: MemorizationPassage) {
-  if (starting || take) return;
-  starting = true;
-  imamApi.unlockAudio();
-  // Before any await: keeps the tap's user gesture for iOS audio (listen() takes ownership).
-  let prepared = prepareMic();
   try {
-    show("loading");
-    const [tilawa, quran] = await Promise.all([loadTilawa(), loadQuran()]);
-    show("mic-pending");
-    const session = passage
-      ? tilawa.startMemorization(passage, { confirm: { after: "next-word" } })
-      : tilawa.startFreeRecitation();
-    const current: Take = { session, mic: null, events: [], view: new RecitationView(quran, passage ?? null) };
-    session.subscribe((e) => {
-      current.events.push(e);
-      current.view.handle(e);
-    });
-    try {
-      const mic = prepared ? { onLevel: meter, prepared } : { onLevel: meter };
-      prepared = null;
-      current.mic = await tilawa.listen(session, mic);
-    } catch (e) {
-      session.dispose();
-      showMicError(e);
-      return;
+    const reciter = $<HTMLSelectElement>("select-reciter").value || "alafasy";
+    const juz = Number($<HTMLSelectElement>("select-musabaqah-juz").value || "30");
+    const prompt = getRandomAyahInJuz(juz, await loadQuran());
+    await playAyahAudio(prompt.surah, prompt.ayah, reciter);
+    playJudgeBell();
+    const fromAyah = prompt.ayah + 1;
+    if (fromAyah <= prompt.totalAyahsInSurah) {
+      await start({ surah: prompt.surah, fromAyah, toAyah: Math.min(fromAyah + 5, prompt.totalAyahsInSurah) });
+    } else {
+      await start();
     }
-    take = current;
-    show("listening");
-  } catch (e) {
-    prepared?.release();
-    if (e instanceof Error && e.name === "AbortError") return show("idle");
-    console.error(e);
-    $("load-error-detail").textContent = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    $("load-error-detail").textContent = error instanceof Error ? error.message : String(error);
     show("load-error");
   } finally {
-    starting = false;
+    prompting = false;
+    button.disabled = false;
+  }
+}
+
+async function showSampleResult(heard: string | null) {
+  const result = document.createElement("pre");
+  result.id = "quranlab-sample-result";
+  try {
+    const diagnosis = await (await getClient()).diagnose();
+    result.textContent = JSON.stringify({ heard, diagnosis }, null, 2);
+  } catch (error) {
+    result.textContent = JSON.stringify({ heard, error: String(error) });
+  }
+  (heard === null ? $("view-load-error") : $("view-stopped")).append(result);
+}
+
+async function start(passage?: Passage, useSample = false) {
+  if (take || pending) return;
+  lastPassage = passage;
+  const request = new AbortController();
+  pending = request;
+  $("heard").textContent = "";
+  try {
+    show("loading");
+    const [model, quran] = await Promise.all([getModel(), loadQuran()]);
+    if (request.signal.aborted) return;
+
+    const viewer = new MushafViewer({ container: $("mushaf-container"), quran });
+    const verse = passage && quran.get(ayahKey(passage.surah, passage.fromAyah));
+    viewer.setPage(passage ? getPageForVerse(passage.surah, passage.fromAyah) : 1);
+    $("ayah").textContent = verse?.words.join(" ") ?? "";
+    $("place").textContent = verse && passage ? verse.surahNameEn + " " + ayahKey(passage.surah, passage.fromAyah) : "Free recitation";
+    $("hint").textContent = passage ? "Recite the selected passage." : "Recite whenever you’re ready.";
+    $("single-ayah-imam-bar").hidden = !passage;
+    show("mic-pending");
+    const sample = useSample ? model.sampleClips[0] : undefined;
+    if (useSample && !sample) throw new Error("Quran Lab supplied no sample clip.");
+    const session = await model.listen(sample ? { from: sample } : {});
+    if (request.signal.aborted) {
+      await session.cancel();
+      return;
+    }
+    take = session;
+    if (passage) session.reportRecited(passage.surah, passage.fromAyah, passage.toAyah);
+    show("listening");
+    pending = undefined;
+    let heard = "";
+    for await (const { decoded } of session.chunks) {
+      heard = decoded.text;
+      $("heard").textContent = heard;
+      $("heard").dataset.final = String(decoded.isFinal);
+    }
+    if (useSample) await showSampleResult(heard);
+    $("summary").textContent = heard ? "Recitation complete." : "No recitation was detected.";
+    show("stopped");
+  } catch (error) {
+    if (request.signal.aborted) return;
+    const message = error instanceof Error ? error.message : String(error);
+    if (document.body.dataset.view === "mic-pending" && !useSample) {
+      $("mic-error-title").textContent = "Couldn’t start the microphone";
+      $("mic-error-detail").textContent = message;
+      show("mic-error");
+    } else {
+      $("load-error-detail").textContent = message;
+      show("load-error");
+      if (useSample) await showSampleResult(null);
+    }
+  } finally {
+    if (pending === request) pending = undefined;
+    if (!request.signal.aborted) take = undefined;
   }
 }
 
 async function stop() {
-  const t = take;
-  if (!t) return;
-  $<HTMLButtonElement>("btn-stop").disabled = true;
+  const session = take;
+  if (!session) return;
+  const button = $<HTMLButtonElement>("btn-stop");
+  if (button.disabled) return;
+  button.disabled = true;
   try {
-    await t.mic?.stop(); // ends the session: its final events arrive through subscribe
-  } catch (e) {
-    console.error(e);
-  }
-  take = null;
-  $<HTMLButtonElement>("btn-stop").disabled = false;
-  const mistakes = t.session.mistakes().filter(isShown);
-  $("summary").textContent = summary(t.view.quran, ayahsRecited(t.events), mistakes.length);
-
-  // Render review mistakes list
-  const stoppedNotes = $("stopped-notes");
-  stoppedNotes.replaceChildren();
-  if (mistakes.length > 0) {
-    for (const m of mistakes) {
-      const { surah, ayah, word } = m.location;
-      const li = document.createElement("li");
-      li.className = "note";
-      const head = document.createElement("span");
-      head.className = "note-head";
-      head.textContent = `${EXPLAIN[m.errorClass]?.label ?? m.errorClass} · ${surah}:${ayah}`;
-      const text = t.view.quran.get(ayahKey(surah, ayah))?.words[displayIndex(surah, ayah, word)];
-      if (text) {
-        const ar = document.createElement("span");
-        ar.className = "note-word";
-        ar.lang = "ar";
-        ar.dir = "rtl";
-        ar.textContent = text;
-        head.append(" ", ar);
-      }
-      const body = document.createElement("span");
-      body.className = "note-text";
-      body.textContent = EXPLAIN[m.errorClass]?.text ?? "";
-      li.append(head, body);
-      stoppedNotes.append(li);
-    }
-    $("stopped-mistakes-wrap").hidden = false;
-  } else {
-    $("stopped-mistakes-wrap").hidden = true;
-  }
-
-  if (isMusabaqahMode && musabaqahEngine) {
-    const res = musabaqahEngine.finishRound();
-    $("musabaqah-results-card").hidden = false;
-    $("results-grade-badge").textContent = `${res.grade}`;
-    $("results-score-title").textContent = `Final Score: ${res.finalScore}/100`;
-    $("results-detail").textContent = `Mistakes caught: ${res.totalMistakes} · Judge corrections: ${res.interventions}`;
-    isMusabaqahMode = false;
-  } else {
-    $("musabaqah-results-card").hidden = true;
-  }
-  const judgeLight = $("judge-light");
-  if (judgeLight) judgeLight.hidden = true;
-
-  t.session.dispose();
-  meter(-100);
-  show("stopped");
-}
-
-function summary(quran: QuranText, recited: { surah: number; ayah: number }[], mistakes: number): string {
-  if (!recited.length)
-    return "Musmi‘ didn't find your place this time. Try a little longer, a little louder, or closer to the microphone.";
-  const runs: string[] = [];
-  let i = 0;
-  while (i < recited.length) {
-    const first = recited[i];
-    let last = first;
-    while (i + 1 < recited.length && recited[i + 1].surah === first.surah && recited[i + 1].ayah === last.ayah + 1) last = recited[++i];
-    i++;
-    const name = quran.get(ayahKey(first.surah, first.ayah))?.surahNameEn ?? `Surah ${first.surah}`;
-    runs.push(`${name} ${first.surah}:${first.ayah}${last.ayah !== first.ayah ? `–${last.ayah}` : ""}`);
-  }
-  const notes = mistakes === 0 ? "Nothing to look at again." : mistakes === 1 ? "One word is worth a second look." : `${mistakes} words are worth a second look.`;
-  return `You recited ${runs.join(", ")}. ${notes}`;
-}
-
-const MIC_HELP = {
-  denied: [
-    "Microphone access is blocked.",
-    "Musmi‘ needs the microphone to hear you. Allow it from the icon beside the address bar (or in your browser's site settings), then try again. On iPhone: Settings › Safari › Microphone.",
-  ],
-  unavailable: [
-    "No microphone found.",
-    "Connect a microphone, or close other apps that might be using it, then try again.",
-  ],
-  "insecure-context": [
-    "This page can't use the microphone.",
-    "Browsers only allow the microphone on secure (https) pages. Open https://tilawa.dev directly.",
-  ],
-} as const;
-
-function showMicError(e: unknown) {
-  const reason = (e as { reason?: keyof typeof MIC_HELP }).reason;
-  const [title, detail] = MIC_HELP[reason && reason in MIC_HELP ? reason : "unavailable"];
-  $("mic-error-title").textContent = title;
-  $("mic-error-detail").textContent = detail;
-  show("mic-error");
-}
-
-const levelBar = $("level").firstElementChild as HTMLElement;
-function meter(db: number) {
-  levelBar.style.setProperty("--level", String(Math.max(0, Math.min(1, (db + 60) / 50))));
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// The recitation display: the current ayah, the current word, and confirmed notes
-
-class RecitationView {
-  private shown: string | null = null;
-  private spans: HTMLSpanElement[] = [];
-  private readonly marks = new Map<string, CheckerEvent>();
-  private readonly ayah = $("ayah");
-  private readonly mushafViewer: MushafViewer;
-  readonly quran: QuranText;
-  public activeWord: WordRef | null = null;
-
-  constructor(quran: QuranText, passage: MemorizationPassage | null) {
-    this.quran = quran;
-    this.ayah.replaceChildren();
-    delete this.ayah.dataset.ref;
-    delete this.ayah.dataset.word;
-    $("notes").replaceChildren();
-    $("notes-wrap").hidden = true;
-
-    this.mushafViewer = new MushafViewer({
-      container: $("mushaf-container"),
-      quran: this.quran,
-    });
-
-    if (passage) {
-      const page = getPageForVerse(passage.surah, passage.fromAyah);
-      this.mushafViewer.setPage(page);
-      $("place").textContent = `${this.surahName(passage.surah)} ${passage.surah}:${passage.fromAyah}–${passage.toAyah} · Page ${page}`;
-    } else {
-      $("place").textContent = "Listening";
-    }
-
-    $("hint").textContent = passage ? "Begin the passage when you're ready." : "Recite a few words. Musmi‘ will find your place.";
-    $("hint").hidden = false;
-  }
-
-  handle(e: EngineEvent) {
-    if (e.type === "position") this.position(e);
-    else if (e.type === "checker") this.checker(e);
-  }
-
-  private surahName(surah: number) {
-    return this.quran.get(ayahKey(surah, 1))?.surahNameEn ?? `Surah ${surah}`;
-  }
-
-  private position(e: PositionEvent) {
-    const top = e.observed[0];
-    if (e.state === "lost") $("hint").textContent = "Lost your place. Keep reciting and Musmi‘ will find it again.";
-    else if (e.state === "acquiring" && !this.shown) $("hint").textContent = "Finding your place…";
-    if (e.state === "ambiguous") {
-      $("hint").hidden = false;
-      $("hint").textContent = "A few places match. Keep going.";
-    }
-    // Only a locked position moves the display: ambiguous candidates would flicker between ayahs.
-    if (!top || e.state !== "locked") return;
-    $("hint").hidden = true;
-    this.mushafViewer.highlightWord(top.word);
-    this.showWord(top.word);
-  }
-
-  private showWord(w: WordRef) {
-    this.activeWord = w;
-    const key = ayahKey(w.surah, w.ayah);
-    const ayah = this.quran.get(key);
-    if (!ayah) return;
-    const page = getPageForVerse(w.surah, w.ayah);
-    if (this.shown !== key) {
-      this.shown = key;
-      this.spans = ayah.words.map((text, i) => {
-        const span = document.createElement("span");
-        span.className = "word";
-        span.textContent = text;
-        span.dataset.index = String(i);
-        return span;
-      });
-      this.ayah.replaceChildren(...this.spans.flatMap((s, i) => (i ? [document.createTextNode(" "), s] : [s])));
-      const marker = document.createElement("span");
-      marker.className = "ayah-number";
-      marker.textContent = ` ${toArabicDigits(w.ayah)}`;
-      this.ayah.append(marker);
-      this.ayah.dataset.ref = key;
-      $("place").textContent = `${ayah.surahNameEn} ${key} · Page ${page}`;
-      for (const m of this.marks.values()) this.applyMark(m);
-    }
-    const at = displayIndex(w.surah, w.ayah, w.word);
-    this.spans.forEach((s, i) => {
-      s.classList.toggle("said", i < at);
-      s.classList.toggle("current", i === at);
-    });
-    this.ayah.dataset.word = String(w.word);
-  }
-
-  private checker(e: CheckerEvent) {
-    if (!isShown(e)) return;
-    this.mushafViewer.addCheckerMistake(e);
-    if (e.state === "confirmed") {
-      this.marks.set(e.id, e);
-      this.applyMark(e);
-      this.addNote(e);
-      if (isMusabaqahMode && musabaqahEngine) {
-        const reciter = $<HTMLSelectElement>("select-reciter")?.value || "alafasy";
-        void musabaqahEngine.handleMistake(e, reciter);
-      }
-    } else if (e.state === "resolved" && this.marks.delete(e.id)) {
-      // A self-correction: take the note back.
-      document.querySelector(`[data-note="${CSS.escape(e.id)}"]`)?.remove();
-      this.spanFor(e.location)?.classList.remove("mark");
-      $("notes-wrap").hidden = !$("notes").childElementCount;
-    }
-  }
-
-  private spanFor(w: WordRef): HTMLSpanElement | undefined {
-    if (this.shown !== ayahKey(w.surah, w.ayah)) return undefined;
-    return this.spans[displayIndex(w.surah, w.ayah, w.word)];
-  }
-
-  private applyMark(e: CheckerEvent) {
-    const span = this.spanFor(e.location);
-    if (!span || !isShown(e)) return;
-    span.classList.add("mark");
-    span.dataset.mark = e.errorClass;
-    span.title = EXPLAIN[e.errorClass].text;
-  }
-
-  private addNote(e: CheckerEvent & { errorClass: keyof typeof EXPLAIN }) {
-    const { surah, ayah, word } = e.location;
-    const li = document.createElement("li");
-    li.className = "note";
-    li.dataset.note = e.id;
-    li.dataset.class = e.errorClass;
-    const head = document.createElement("span");
-    head.className = "note-head";
-    head.textContent = `${EXPLAIN[e.errorClass].label} · ${surah}:${ayah}`;
-    const text = this.quran.get(ayahKey(surah, ayah))?.words[displayIndex(surah, ayah, word)];
-    if (text) {
-      const ar = document.createElement("span");
-      ar.className = "note-word";
-      ar.lang = "ar";
-      ar.dir = "rtl";
-      ar.textContent = text;
-      head.append(" ", ar);
-    }
-    const body = document.createElement("span");
-    body.className = "note-text";
-    body.textContent = EXPLAIN[e.errorClass].text;
-    li.append(head, body);
-    $("notes").append(li);
-    $("notes-wrap").hidden = false;
+    await session.finish();
+  } catch (error) {
+    $("load-error-detail").textContent = error instanceof Error ? error.message : String(error);
+    show("load-error");
+  } finally {
+    button.disabled = false;
   }
 }
-
-const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
-
-// ---------------------------------------------------------------------------------------------------------------
-// Declared passage picker
 
 async function fillPassagePicker() {
   const select = $<HTMLSelectElement>("passage-surah");
@@ -528,19 +248,10 @@ $<HTMLFormElement>("passage-form").addEventListener("submit", (ev) => {
 $("btn-start").addEventListener("click", () => void start());
 $("btn-start-musabaqah")?.addEventListener("click", () => void startMusabaqah());
 $("btn-again").addEventListener("click", () => void start());
-$("btn-retry-load").addEventListener("click", () => {
-  // ONNX Runtime memoizes a rejected WASM initialization promise. A fresh page
-  // context is required after a dynamic runtime-module or initWasm failure.
-  const detail = $("load-error-detail").textContent ?? "";
-  if (/dynamically imported module|initWasm|no available backend found/i.test(detail)) {
-    location.reload();
-    return;
-  }
-  void start();
-});
-$("btn-retry-mic").addEventListener("click", () => void start());
+$("btn-retry-load").addEventListener("click", () => void start(lastPassage));
+$("btn-retry-mic").addEventListener("click", () => void start(lastPassage));
 $("btn-stop").addEventListener("click", () => void stop());
-$("btn-cancel").addEventListener("click", () => loadAbort?.abort());
+$("btn-cancel").addEventListener("click", () => cancelStart());
 
 let singleVerseMode = true; // Default: single verse view
 $("btn-toggle-view")?.addEventListener("click", () => {
@@ -566,9 +277,9 @@ $("btn-play-verse-imam")?.addEventListener("click", async () => {
     txt.textContent = "Listen to Imam";
     return;
   }
-  const w = take?.view?.activeWord;
+  const w = lastPassage;
   const s = w?.surah ?? 1;
-  const a = w?.ayah ?? 1;
+  const a = w?.fromAyah ?? 1;
   txt.textContent = "Stop";
   waveEl.hidden = false;
   try {
@@ -600,6 +311,14 @@ $("btn-test-imam")?.addEventListener("click", async () => {
   txt.textContent = "Test Audio";
 });
 
-window.addEventListener("pagehide", () => void take?.mic?.stop());
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) void stop();
+});
 
 show("idle");
+
+if (import.meta.env.DEV && new URLSearchParams(location.search).has("quranlab-sample")) {
+  void start(undefined, true);
+} else {
+  void getModel().catch(() => undefined);
+}

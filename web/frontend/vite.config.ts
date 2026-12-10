@@ -37,7 +37,24 @@ function v1Assets(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [v1Assets()],
+  plugins: [
+    v1Assets(),
+    {
+      name: "musmi-app-route",
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url === "/help" || req.url?.startsWith("/help/")) {
+            res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+            res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+          }
+          if (req.url === "/app" || req.url?.startsWith("/app?")) {
+            req.url = "/app.html" + req.url.slice(4);
+          }
+          next();
+        });
+      },
+    },
+  ],
   resolve: {
     // No alias: @tilawa/core and its subpaths resolve to the built package (file:../../packages/tilawa-core → dist).
     // packages/tilawa-core has its own dev copy of onnxruntime-web: use this app's.
@@ -48,12 +65,6 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ["onnxruntime-web"],
-  },
-  server: {
-    headers: {
-      "Cross-Origin-Opener-Policy": "same-origin",
-      "Cross-Origin-Embedder-Policy": "require-corp",
-    },
   },
   build: {
     rollupOptions: {
