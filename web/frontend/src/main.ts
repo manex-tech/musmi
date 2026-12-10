@@ -1,6 +1,7 @@
 import "@fontsource/amiri/400.css";
 import "./arabic-font.css";
 import "./style.css";
+import "./studio.css";
 import { ayahKey, indexQuran, surahList, type QuranText, type QuranVerse } from "./lib/quran-words";
 import { getPageForVerse, getRandomAyahInJuz } from "./lib/mushaf";
 import { MushafViewer } from "./lib/mushaf-view";
@@ -262,6 +263,7 @@ $("passage").addEventListener("toggle", () => {
   if (($("passage") as HTMLDetailsElement).open) void fillPassagePicker();
 });
 $("passage-surah").addEventListener("change", syncRange);
+if (($("passage") as HTMLDetailsElement).open) void fillPassagePicker();
 $("passage-from").addEventListener("change", syncRange);
 $<HTMLFormElement>("passage-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
