@@ -1,23 +1,27 @@
 :root {
-  --studio-bg: #edf0eb;
-  --studio-paper: #fbfcf8;
+  --studio-bg: #eaf0e9;
+  --studio-paper: #ffffffa8;
   --studio-ink: #172d27;
   --studio-muted: #54665e;
   --studio-accent: #103c34;
-  --studio-line: #d2ddd6;
-  --studio-tint: #e4ede5;
+  --studio-line: #536d6429;
+  --studio-tint: #d9e8dec2;
 }
 html { background: var(--studio-bg); }
 .studio {
   margin: 0;
-  background: var(--studio-bg);
+  background:
+    radial-gradient(ellipse at 7% 7%, #c6e4d4 0, transparent 44%),
+    radial-gradient(ellipse at 100% 37%, #d9d9ea 0, transparent 45%),
+    linear-gradient(155deg, #eff6eb, #f8f2e9 76%, #e5ece5);
+  background-repeat: no-repeat;
   color: var(--studio-ink);
   font: 400 16px/1.5 "IBM Plex Sans", system-ui, sans-serif;
 }
 .studio *, .studio *::before, .studio *::after { box-sizing: border-box; }
 .studio a { color: inherit; text-decoration: none; }
 .studio :focus-visible { outline: 2px solid #447960; outline-offset: 3px; }
-.studio #app { width: min(100%, 1200px); max-width: none; padding: 25px clamp(15px, 4vw, 45px); margin: 0 auto; }
+.studio #app { width: min(100%, 1200px); max-width: none; overflow-x: clip; padding: 25px clamp(15px, 4vw, 45px); margin: 0 auto; }
 .studio .app-main { overflow: visible; position: static; }
 .studio .app-main::before, .studio .app-main::after { content: none; }
 .studio-bar {
@@ -29,22 +33,28 @@ html { background: var(--studio-bg); }
   margin-bottom: 27px;
   border-bottom: 1px solid var(--studio-line);
 }
-.musmi-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; letter-spacing: -.05em; }
-.musmi-brand span { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--studio-accent); color: #fff; font: 24px/1 Amiri, serif; padding-bottom: 4px; }
-.studio-bar nav { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 10px; background: #e0e8e0; }
+.musmi-brand { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.musmi-brand .brand-signature { color: #174d41; font: 400 38px/1.05 Amiri, "Amiri Quran", serif; padding: 2px 3px 8px; }
+.brand-divider { width: 1px; height: 24px; background: #486e5e55; }
+.musmi-brand strong { font: 400 24px/1 Newsreader, Georgia, serif; letter-spacing: -.035em; }
+.brand-apostrophe { color: #5a7468; }
+.studio-bar nav { display: flex; align-items: center; gap: 5px; padding: 3px; border-radius: 10px; background: #ffffff50; border: 1px solid #ffffffa0; }
 .studio-bar nav a { display: block; min-height: 40px; padding: 10px 13px; border-radius: 7px; font-size: 14px; }
 .studio-bar nav a.active { background: var(--studio-paper); font-weight: 650; }
 .studio-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 20px; }
 .studio-session, .practice-card, .studio .tech {
   min-width: 0;
-  border: 1px solid var(--studio-line);
-  border-radius: 21px;
+  border: 1px solid #ffffffc7;
+  border-radius: 25px;
   background: var(--studio-paper);
+  box-shadow: 0 12px 30px #213f3010, inset 0 1px 0 #ffffffd9;
+  backdrop-filter: blur(16px) saturate(125%);
 }
-.studio-session { padding: clamp(18px, 4vw, 43px); display: grid; gap: 18px; }
+.studio-session { padding: clamp(22px, 5vw, 48px); display: grid; gap: 18px; }
+.studio-welcome h2 { max-width: 13ch; text-wrap: balance; }
 .studio .studio-welcome { display: grid; gap: 22px; text-align: start; padding: 0; }
 .studio-welcome h2, .home-copy h1 {
-  font: 400 clamp(49px, 7.8vw, 91px)/.94 Newsreader, Georgia, serif;
+  font: 400 clamp(48px, 7vw, 85px)/.96 Newsreader, Georgia, serif;
   letter-spacing: -.063em;
   margin: 0 0 17px;
 }
@@ -56,22 +66,24 @@ html { background: var(--studio-bg); }
   margin: 0;
   padding: clamp(19px, 4vw, 33px);
   text-align: center;
-  background: var(--studio-accent);
-  color: #f5f5e8;
-  border-radius: 16px;
+  background: radial-gradient(ellipse at 72% 0%, #487b69, transparent 70%), linear-gradient(135deg, #0f3c32, #215549);
+  color: #f7fbec;
+  border: 1px solid #ffffff70;
+  border-radius: 25px;
+  box-shadow: 0 12px 24px #163c322e, inset 0 1px 0 #ffffff68;
   isolation: isolate;
   overflow: hidden;
 }
 .studio-verse::before, .studio-verse::after {
   content: "";
   position: absolute;
-  inset: 9px;
-  border: 1px solid #a8c4ac50;
-  border-radius: 11px;
+  inset: 7px;
+  border: 1px solid #dbf3d838;
+  border-radius: 19px;
   pointer-events: none;
   z-index: -1;
 }
-.studio-verse::after { inset: 14px; border-color: #a8c4ac25; }
+.studio-verse::after { inset: auto 18% 15px; height: 1px; border: 0; background: linear-gradient(90deg, transparent, #d9efd955, transparent); }
 .studio-verse p { max-width: none; color: inherit; font: 400 clamp(32px, 5vw, 60px)/1.65 Amiri, "Amiri Quran", serif; margin: 0; }
 .studio-verse figcaption { color: #d0e1d4; font-size: 13px; }
 .studio .primary-btn, .studio .secondary-btn {
@@ -80,8 +92,8 @@ html { background: var(--studio-bg); }
   align-items: center;
   gap: 8px;
   min-height: 45px;
-  border-radius: 10px;
-  padding: 10px 15px;
+  border-radius: 999px;
+  padding: 10px 19px;
   border: 1px solid transparent;
   font: 600 14px/1.3 "IBM Plex Sans", system-ui, sans-serif;
   letter-spacing: 0;
@@ -90,7 +102,7 @@ html { background: var(--studio-bg); }
   cursor: pointer;
   box-shadow: none;
 }
-.studio .primary-btn, .studio a.primary-btn { background: var(--studio-accent); color: #fff; }
+.studio .primary-btn, .studio a.primary-btn { background: linear-gradient(145deg, #275649, #123b33); color: #fff; }
 .studio .primary-btn:hover { background: #1f5749; }
 .studio .secondary-btn { background: var(--studio-tint); color: var(--studio-ink); border-color: var(--studio-line); }
 .studio-practice { display: grid; gap: 12px; min-width: 0; }
@@ -143,10 +155,42 @@ html { background: var(--studio-bg); }
 .studio-footer a:hover { text-decoration: underline; }
 @media (max-width: 720px) {
   .studio #app { padding-top: 13px; }
-  .studio-bar { margin-bottom: 14px; padding-bottom: 12px; }
+  .studio-bar { margin-bottom: 14px; padding-bottom: 12px; flex-wrap: wrap; }
+  .musmi-brand { gap: 6px; }
+  .musmi-brand .brand-signature { font-size: 32px; }
+  .musmi-brand strong { font-size: 21px; }
+  .studio-bar nav a { padding-inline: 9px; }
   .studio-layout { grid-template-columns: minmax(0,1fr); gap: 13px; }
   .studio-session, .practice-card { border-radius: 16px; }
   .studio .place-row, .studio .single-ayah-imam-bar { flex-wrap: wrap; }
 }
 .studio[data-view]:not([data-view="idle"]):not([data-view="stopped"]) .studio-layout { grid-template-columns: minmax(0,1fr); }
 .studio[data-view]:not([data-view="idle"]):not([data-view="stopped"]) .studio-practice { display: none; }
+.studio-practice {
+  gap: 0;
+  border: 1px solid #ffffffbf;
+  border-radius: 23px;
+  background: #ffffff59;
+  backdrop-filter: blur(14px);
+  padding: 0 17px;
+}
+.studio .studio-practice .practice-card, .studio .studio-practice .tech {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.studio .studio-practice > details + details { border-top: 1px solid var(--studio-line); }
+.studio .practice-card[open] summary { border-bottom: 0; }
+.studio .practice-card summary, .studio .tech summary { padding: 17px 0; }
+.studio .passage-form, .challenge-content { padding-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .studio .view:not([hidden]) { animation: glass-in 220ms ease-out both; }
+  .studio .primary-btn, .studio .secondary-btn { transition: background-color 160ms, box-shadow 160ms; }
+  @keyframes glass-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
